@@ -1,0 +1,29 @@
+# `libs` — utility infrastrutturali condivise
+
+Package Go `libs`, root del modulo. Funzionalità trasversali richiamate da ogni
+servizio nel proprio `main.go`/`server.go` per inizializzare le proprie dipendenze.
+Non contiene tipi di dominio: se un file importa `models/v2/gnType`, lo fa solo per
+adattare un'infrastruttura generica (es. codec Postgres) ai tipi di dominio, non per
+definirne di nuovi.
+
+| File | Ruolo |
+|---|---|
+| `logger.go` | Inizializza `log/slog` a livello di package (`init()`), configurabile via env var `LOG_LEVEL` (`DEBUG`/`INFO`/`WARNING`/`ERROR`, default `WARNING`) e `LOG_HANDLER` (`TEXT`/`JSON`). Supporta anche un backend Zap opzionale (`LOG_BACKEND=ZAP`). Tutti i servizi devono loggare con `log/slog`, non con altri logger. |
+| `pg.go` | `DbConfig` + `NewDbPool` per creare un `*pgxpool.Pool` verso Postgres, con `search_path` impostato sullo schema del servizio. Definisce `PgxPoolInterface` (sottoinsieme mockabile dei metodi usati: `Query`, `QueryRow`, `Exec`, `Begin`, `Close`) usata nei test/mock dei repository. |
+| `kafka_client.go` | `KafkaClient` (wrapper su `confluent-kafka-go`), `KafkaClientInterface` (`Consume`, `Produce`, `ProduceMessager`, `CommitMessage`, `Close`) e l'interfaccia `KafkaMessager` (`ToKafkaMessage`/`FromKafkaMessage`) che ogni messaggio Kafka del servizio deve implementare per poter essere prodotto/consumato in modo uniforme. |
+| `http.go` | `HttpService` (server HTTP basato su `swaggest/rest`/`swaggest/usecase`, con generazione automatica di OpenAPI/Swagger UI su `/docs`), `HttpInterface`/`HttpClientInterface` (client HTTP con propagazione header, retry via `go-retryablehttp`) e `NewRequest` per costruire richieste tipizzate a partire dai DTO in `models/v2/api`. |
+| `S3.go` | `S3Interface`/`S3Client`, wrapper su Minio SDK per l'accesso a bucket S3-compatibili (pubblico, privato, temporaneo, archivio) usati per lo storage dei media. |
+| `auth/` | Client per il servizio di autorizzazione basato su **SpiceDB** (`authzed-go`). Espone `AuthInterface` per check permessi e set/delete relazioni, tipi `Relation`/`ObjectType`/`Visibility` (`public`/`private`/`followers`) e un mock per i test. È il livello sotto `gnType/acl.Acl` (vedi `ius-pattern.md` §acl). |
+| `converter/` | Sistema di conversione/normalizzazione di unità di misura (dimensioni, sistemi, unità, soglie), con cache in memoria caricata da Postgres all'avvio (`LocalConverter.Initialize`). Usato ovunque servano quantità (`gnType.Quantity`) espresse in unità diverse. |
+| `content_parser/` | Parsing di testo UGC: estrazione hashtag, tag `<gnm type="..." uuid="...">testo</gnm>` (menzioni/entità linkate nei testi), "flatten" del testo per il full-text-search. Usato da `gnType.String`/`TextSource` (`ToSimpleText`, `FlattenString`) e dal flusso di preparazione contenuti. |
+| `preparable/` | Interfaccia `Preparable` + `ContentPreparable`: contratto che un'entità di dominio deve rispettare per poter passare attraverso il flusso di preparazione contenuti (moderazione → traduzione → upload video), decorato con capacità Kafka/auth. Il flusso vero e proprio vive in `models/v2/content_preparer` (vedi `models-overview.md`). |
+| `entity_analysis/` | Interfaccia `Analyzable`/`AnomalyControl` e struct `Analyses` (media persi, errori, moderazione persa, traduzione persa, rifiuti) per diagnosticare anomalie su un'entità dopo il flusso di preparazione. |
+| `lookup/` | Query di lettura sulla tabella condivisa `lu_entity_features` (lookup di categorie/servizi/tag), che ritorna `gnType/lookup.LookUp`. |
+| `mattermost.go` | Invio di notifiche/alert a un canale Mattermost via webhook (env `MATTERMOST_HOST`, `MATTERMOST_ALERT_WEBHOOK_KEY`). Usato per allarmi operativi, non per logica di dominio. |
+| `milvus.go` | Client verso **Milvus** (vector DB), usato dai servizi che fanno ricerca semantica/embedding (es. ricerca full-text avanzata, raccomandazioni). |
+| `shutdown.go` | Interfaccia `Closer` (`Close(ctx) error`) e `CloseGracefully`, pattern comune per lo spegnimento ordinato di server HTTP, pool DB, client Kafka/Milvus alla ricezione di `SIGINT`/`SIGTERM`. |
+| `usecase_wrappers.go` | Middleware per gli usecase `swaggest/usecase` (es. `WarnDeprecated`, che logga un warning quando un endpoint deprecato viene invocato, usando reflection per risalire al nome del metodo). |
+
+**Takeaway per chi consuma `libs`**: è il layer da guardare per capire "come ci si
+connette a Postgres/Kafka/S3/Milvus/SpiceDB in questo ecosistema", non "cosa
+rappresenta un business/utente/ricetta".
