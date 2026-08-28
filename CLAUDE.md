@@ -20,9 +20,13 @@ notifiche, ricerca, moderazione, ...).
 
 - **DB**: PostgreSQL, accesso via `pgx` (vedi skill go-ecosystem → `libs.md`/
   `ius-pattern.md` per il codec custom sui tipi di dominio)
-- **Event bus**: RedPanda (wire-compatibile Kafka) — i servizi Go usano
-  `confluent-kafka-go` tramite `libs/kafka_client.go`; ogni messaggio implementa
-  `KafkaMessager` (`models/v2/messages`)
+- **Event bus**: RedPanda — drop-in replacement di Kafka, sostituito al broker
+  Kafka mantenendo **invariato** tutto il naming lato codice/librerie
+  (`confluent-kafka-go`, `libs/kafka_client.go`, `KafkaClient`, `KafkaMessager`,
+  `models/v2/messages`, topic, ecc.). "Kafka" nel codice/documentazione si riferisce
+  quindi a RedPanda: non è un residuo da correggere, è la convenzione di naming
+  adottata deliberatamente. Non rinominare in "Redpanda*" quando si tocca questo
+  codice.
 - **API Gateway**: KrakenD — unico entrypoint verso i client, instrada verso le
   rotte esposte da ogni servizio (via `swaggest/rest`, vedi `libs/http.go`)
 - **Identity provider (autenticazione)**: Keycloak
@@ -44,6 +48,19 @@ Quando progetti un nuovo servizio o una nuova feature, la prima domanda è: "que
 pezzo di logica appartiene davvero a questo bounded context, o sto facendo leaking
 di dominio in un servizio infrastrutturale (o viceversa)?"
 
+## Servizi DataManager e Preparazione interna
+
+Un servizio **DataManager** è un servizio Gnammus responsabile della gestione e
+pubblicazione di un'entità di tipo UGC (post, ricette, business, commenti, eventi,
+gruppi, ...). Ogni servizio DataManager **deve** implementare la **Preparazione
+interna**: il processo standard, non opzionale, che porta l'entità da "appena
+creata" a "pubblicata" — moderazione → traduzione → upload media → promozione
+Core → Published — seguendo il pattern condiviso (`libs/v2/preparable` +
+`models/v2/content_preparer`), non varianti locali.
+
+Dettagli, macchina a stati, checklist per applicare il pattern a una nuova entità →
+skill go-ecosystem → `reference/internal-preparation.md`.
+
 ## Convenzioni dati condivise
 
 - **Dual-key convention** su tutte le tabelle esposte via API: `id` INT
@@ -59,12 +76,12 @@ di dominio in un servizio infrastrutturale (o viceversa)?"
 
 ## Registro servizi
 
-| Servizio | Bounded context | Repo | Note |
-|---|---|---|---|
-| paywall | payment processing | ... | proxy interno verso Stripe |
-| certification-manager | dominio certificazioni business | ... | consuma paywall |
-| recipesDM | ricette | ... | |
-| postsDM | post | ... | |
+| Servizio | Tipo | Bounded context | Repo | Note |
+|---|---|---|---|---|
+| paywall | infra-proxy | payment processing | ... | proxy interno verso Stripe |
+| certification-manager | domain-service | dominio certificazioni business | ... | consuma paywall |
+| recipesDM | DataManager | ricette | ... | Preparazione interna |
+| postsDM | DataManager | post/reel | ... | Preparazione interna — implementazione di riferimento |
 
 ## Decisioni aperte (tracciate, non implicite)
 
@@ -81,3 +98,10 @@ di dominio in un servizio infrastrutturale (o viceversa)?"
 Le decisioni architetturali rilevanti (quelle che vincolano più di un servizio)
 vanno in `adr/NNNN-titolo.md`, non solo discusse in chat. Riferimento rapido qui
 quando servono al contesto di lavoro quotidiano.
+
+- [ADR 0001](adr/0001-save-vs-save-and-publish.md) — SAVE vs SAVE-AND-PUBLISH:
+  il consenso a pubblicare è un parametro di richiesta (`publish_at`) o una
+  chiamata esplicita (`/publish`), mai uno stato persistito sull'entità.
+- [ADR 0002](adr/0002-preparazione-interna.md) — Preparazione interna: pattern
+  unico e obbligatorio per i DataManager (tripla Core/Published/Hydrated, due
+  fasi, due interfacce condivise, macchina a stati `draft → … → published`).

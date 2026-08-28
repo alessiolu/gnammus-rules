@@ -65,9 +65,11 @@ interfacce in `liveHydrator/interfaces`.
 
 ## `content_preparer/` + `libs/preparable` — il flusso di preparazione contenuti
 
-Pattern trasversale più importante dopo IUS: ogni entità con contenuti UGC (testo
-e/o media) passa attraverso una pipeline asincrona a step, guidata da Kafka, prima di
-poter considerarsi "pronta":
+Pattern trasversale più importante dopo IUS, noto come **Preparazione interna**:
+ogni servizio DataManager (gestisce/pubblica un'entità UGC — post, ricette,
+business, commenti, eventi, gruppi, ...) deve implementarlo. Ogni entità con
+contenuti UGC (testo e/o media) passa attraverso una pipeline asincrona a step,
+guidata da Kafka, prima di poter considerarsi "pronta":
 
 ```
 moderazione testo/media → traduzione testo → upload/processing video → completamento
@@ -79,21 +81,11 @@ moderazione testo/media → traduzione testo → upload/processing video → com
   `GetVideosForUpload`) per la propria entità.
 - `content_preparer.PreparationFlow` orchestra i passaggi: se un'entità non ha
   contenuti moderabili/traducibili/video da caricare in un certo step, lo salta
-  automaticamente e passa allo step successivo (`sendModeration` →
-  `sendTranslation` → `sendUploadVideos` → `onPreparationComplete`).
-- Ogni step produce un messaggio Kafka tipizzato (`messages.ModerationMessage`,
-  `messages.TranslateContentMessage`, `messages.VideoCDNUploadMessage`) e attende la
-  risposta sul topic di output configurato.
-- La decisione se continuare o interrompere il flusso dopo una risposta è
-  incapsulata nel tipo `PreparationFlowDecision` (`Continue` o un'interruzione, es.
-  contenuto rifiutato in moderazione).
-- `libs/v2/preparable.Preparable` è il contratto lato-entità complementare: espone
-  i metodi per estrarre testi/media moderabili/traducibili e per resettarli/applicare
-  moderazione e traduzione (`GetModeratableTexts`, `GetModeratableMedia`,
-  `GetTranslatableText`, `ResetMedia`, `ResetText`, `SetModeration`,
-  `SetTranslation`, ...).
+  automaticamente e passa allo step successivo.
+- `libs/v2/preparable.Preparable` è il contratto lato-entità complementare
+  (`GetModeratableTexts`, `SetModeration`, `SetTranslation`, ...).
 
 Questo disaccoppia completamente la logica di moderazione/traduzione/video (gestita
-da servizi esterni dedicati) dalla logica di dominio: ogni servizio deve solo
-"raccogliere" i propri campi moderabili/traducibili e "applicare" il risultato
-quando arriva, seguendo il contratto comune.
+da servizi esterni dedicati) dalla logica di dominio. Per la macchina a stati
+completa, i topic Kafka, i diagrammi di sequenza e postsDM come implementazione di
+riferimento concreta, vedi **`reference/internal-preparation.md`**.

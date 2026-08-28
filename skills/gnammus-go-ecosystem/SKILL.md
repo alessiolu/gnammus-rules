@@ -1,6 +1,6 @@
 ---
 name: gnammus-go-ecosystem
-description: Consulta questo skill quando lavori su codice Go di un microservizio Gnammus che importa i moduli condivisi libs (gitlab.rtlp.it/go-services/libs) o models (gitlab.rtlp.it/go-services/models) — es. tipi gnType, pattern IUS (Field[T], Ignore/Unset/Set), DTO api/*DM, messaggi Kafka (KafkaMessager), content_preparer, liveHydrator, auth SpiceDB, connessione Postgres/pgx/Kafka/S3/Milvus via libs. Attivalo anche quando devi capire "come si fa" qualcosa di infrastrutturale (log, DB pool, HTTP server/client, auth) o di dominio (Core/Published/Hydrated, moderazione, traduzione) in un servizio Gnammus, o quando fai onboarding su un nuovo servizio.
+description: Consulta questo skill quando lavori su codice Go di un microservizio Gnammus che importa i moduli condivisi libs (gitlab.rtlp.it/go-services/libs) o models (gitlab.rtlp.it/go-services/models) — es. tipi gnType, pattern IUS (Field[T], Ignore/Unset/Set), DTO api/*DM, messaggi Kafka (KafkaMessager), content_preparer, liveHydrator, auth SpiceDB, connessione Postgres/pgx/Kafka/S3/Milvus via libs. Attivalo anche quando devi capire o implementare la Preparazione interna (moderazione → traduzione → upload media → pubblicazione) su un servizio DataManager (post, ricette, business, commenti, eventi, gruppi, o qualunque entità UGC), quando devi capire "come si fa" qualcosa di infrastrutturale (log, DB pool, HTTP server/client, auth) o di dominio (Core/Published/Hydrated, moderazione, traduzione) in un servizio Gnammus, o quando fai onboarding su un nuovo servizio.
 ---
 
 # Ecosistema Go Gnammus — libs & models
@@ -40,6 +40,12 @@ Non caricare tutto: apri solo il file pertinente al task.
   dominio** → `reference/ius-pattern.md` (il pattern più importante e più facile da
   usare male se non capito bene — leggilo per intero se è la prima volta che tocchi
   `gnType`)
+- **Stai lavorando su un servizio DataManager** (gestisce/pubblica un'entità UGC:
+  post, ricette, business, commenti, eventi, gruppi, ...) e devi capire, implementare
+  o debuggare il flusso moderazione → traduzione → upload media → pubblicazione, la
+  macchina a stati che lo guida, o applicare lo stesso pattern a una nuova entità →
+  `reference/internal-preparation.md` (contiene sia il pattern generico con checklist
+  sia postsDM come implementazione di riferimento concreta, con diagrammi)
 
 ## Regola pratica
 
