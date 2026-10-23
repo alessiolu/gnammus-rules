@@ -66,7 +66,8 @@ L'entità persiste solo il proprio stato di avanzamento (`status`,
 
    | Body | Semantica | Effetto a contenuto completo (`!AnyMediaPending`) |
    |---|---|---|
-   | senza `publish_at` | **SAVE** | l'entità resta in `draft`/`completed`; moderazione/traduzione/processing media partono comunque; **nessuna pubblicazione** |
+   | senza `publish_at` | **SAVE** | moderazione/traduzione/processing media partono comunque; la `publish_at` già salvata resta invariata: senza una data salvata l'entità resta in `draft`/`completed` e **non viene pubblicata**, con una data salvata (programmazione precedente) la pubblicazione segue quella data |
+   | `publish_at` = `null` | **SAVE e annulla programmazione** | la `publish_at` salvata viene azzerata; un'entità mai pubblicata resta in `draft`/`completed` e **non viene pubblicata** |
    | `publish_at` = ora o data passata | **SAVE AND PUBLISH** | parte `Publish()` → `in-preparation` → … → `published` |
    | `publish_at` = data futura | **SAVE AND SCHEDULE** | come sopra, ma la publish request scatta alla data |
 
@@ -127,8 +128,11 @@ L'entità persiste solo il proprio stato di avanzamento (`status`,
 ### Positive
 - Contratto unico e prevedibile su tutti i DataManager (posts, menu, ricette e
   futuri).
-- Transizioni idempotenti: l'esito di `Update` dipende solo dal body corrente e
-  dallo `status`, non da chiamate precedenti.
+- Transizioni idempotenti: l'esito di `Update` dipende dal body corrente e
+  dallo stato di avanzamento persistito (`status`, `publish_at`, `published_at`),
+  non da un flag di intenzione scritto da chiamate precedenti. Una `publish_at`
+  salvata è una data di pubblicazione già decisa: un SAVE senza `publish_at` la
+  rispetta, un `publish_at: null` la annulla.
 - Meno stato mutabile sull'entità, meno logica di reset sui percorsi di
   errore/rework.
 - La UI "Salva" / "Salva e pubblica" / "Pianifica" mappa 1:1 sul contratto.
@@ -151,7 +155,7 @@ L'entità persiste solo il proprio stato di avanzamento (`status`,
 |---|---|---|
 | postsDM | conforme (caso degenere) | pubblica sempre; nessun `publish_at` opzionale perché non ha il caso "bozza". Se in futuro servisse SAVE, adotta il contratto pieno. |
 | menusDM | **conforme, implementazione di riferimento** | `publishAt` in create/update + `/publish` + `/approve`; nessuno stato di intenzione persistito. |
-| recipesDM | **non conforme** — allineamento pianificato | vedi `recipes-data-manager-v2/doc-op/resync-app.md` §10 (delibera D1) e Fase 2/3 del piano di resync. Dismettere `requested_action` come gate; aggiungere `publish_at` ai body e `POST /recipe/{uuid}/publish`. |
+| recipesDM | **conforme** (2026-10-05) | `publishAt` (date-time o `null`) nel body di `POST /recipes` e `PUT /recipes/{uuid}`: assente lascia invariata la data salvata (come menusDM), `null` la azzera, una data pubblica o programma. Un update con solo `publishAt` cambia la data senza ripreparare il contenuto. `POST /recipes/{uuid}/publish` con `publish_at` opzionale. `requested_action` resta in tabella ma la macchina a stati non la legge; `POST /recipes/{uuid}/request/{action}` (legacy) chiama `Publish`. Divergenza aperta: `/publish` legge ancora `publish_at` (snake case), usato da app e webapp. |
 | altri DataManager futuri | devono nascere conformi | — |
 
 ## Riferimenti
