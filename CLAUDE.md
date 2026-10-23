@@ -74,6 +74,90 @@ skill go-ecosystem → `reference/internal-preparation.md`.
   ad-hoc — vedi skill go-ecosystem → `ius-pattern.md` prima di introdurre un nuovo
   tipo o una nuova entità.
 
+## Separazione lettura / scrittura negli UPDATE
+
+**Assunto 1 — la variabile con cui si legge dal DB non si usa mai per fare
+l'UPDATE.** Ogni scrittura si costruisce una variabile *nuova* (la "patch"),
+valorizzata **solo** con i campi che l'operazione deve effettivamente gestire.
+Ogni campo della patch porta uno stato IUS esplicito e intenzionale:
+
+- **`Set`** → scrivi questo valore;
+- **`Unset`** → azzera questa colonna (`null` / merge-patch delete, RFC 7396);
+- **lasciato `Ignore`** (zero-value: campo non inizializzato nella patch) → non
+  toccare la colonna.
+
+Regole operative:
+
+- **Mai** passare al layer di persistenza la struct restituita dalla `Get` /
+  `SELECT`. Non mutarla in place per poi rimandarla: quella struct è lo *stato
+  letto*, non l'*intento di scrittura*.
+- **Mai** copiare nella patch un campo preso dalla variabile di lettura "così com'è"
+  per riscriverlo identico: se non cambia, resta `Ignore`. Copiare il valore letto
+  significa includere quella colonna nel `SET` senza motivo.
+- La patch contiene la chiave primaria (per il `WHERE`) più i soli campi gestiti.
+  Nient'altro.
+- Per le colonne `jsonb` in modalità merge-patch (`jsonb:"patch"` →
+  `JSON_MERGE_PATCH`) l'unità gestita è **la colonna**, non la singola chiave. È
+  legittimo costruire il nuovo valore caricando quello corrente e applicandogli un
+  **modificatore di dominio dedicato** (es. `Editing.SetModeration`,
+  `SetTranslation`, `SetMedia` in recipesDM) che incapsula *dove* nella struttura
+  va ogni cambiamento, poi persistere l'oggetto risultante via la colonna
+  merge-patch (o `Repo.PatchEditing`). Il merge protegge le chiavi sorelle: non
+  vengono sovrascritte con valori stantii. Il modificatore di dominio è anche il
+  confine di atomicità dell'operazione (un solo `UPDATE`). Ciò che resta vietato:
+  (a) persistere una colonna `jsonb` di dominio con un replace secco invece del
+  merge-patch; (b) mettere nella **stessa** patch colonne *scalari* sorelle
+  valorizzate dalla struct di lettura (quelle seguono la regola generale: `Set`
+  solo se cambiano).
+- La fragilità di `JSON_MERGE_PATCH` su target con `null` annidati / valori
+  non-oggetto (SQLSTATE 22023) è **ortogonale** a questo assunto: si risolve con
+  l'espressione null-safe di `PrepareJsonPatch` / `PatchEditing` (`libs/v2/pg.go` e
+  note null-safe dei servizi), non riducendo il patch alle sole chiavi cambiate —
+  un frammento minimo che tocca una chiave "avvelenata" fallisce comunque.
+
+Perché: per le **colonne scalari** la variabile di lettura porta tutti i campi
+`Set`, quindi riusarla per l'UPDATE genera write amplification (si riscrivono
+colonne non interessate), apre la porta a lost-update su campi che un altro attore
+ha modificato tra la `Get` e l'`Update`, e rende impossibile distinguere "non
+gestito" da "gestito con lo stesso valore". Per le **colonne `jsonb` merge-patch**
+la protezione delle chiavi sorelle è data dal merge stesso, quindi passare
+l'oggetto di dominio trasformato da un modificatore dedicato è il pattern voluto.
+In entrambi i casi la patch dedicata rende l'intento di scrittura esplicito e
+leggibile: guardando la sua costruzione si sa *esattamente* quali colonne
+cambieranno.
+
+Il pattern IUS (`Ignore` / `Unset` / `Set`) è il meccanismo con cui questo si
+esprime — vedi skill go-ecosystem → `ius-pattern.md`. `GenerateUpdateFields`
+(`libs/v2/pg.go`) scarta i campi `Ignore`: una patch costruita bene mappa 1:1 sulle
+colonne del `SET`.
+
+## Commenti nel codice
+
+**Vietati i commenti che raccontano il processo di ragionamento con cui il codice
+è stato scritto.** Niente cronaca della sessione di sviluppo: "qui gestiamo solo X
+perché…", "questo campo resta `Ignore` così…", "inizializziamo a `'{}'` per evitare
+che…", "vedi doc-op/… per il motivo". Il *perché* di una scelta non ovvia vive
+fuori dal sorgente — ADR, file `doc-op/…`, messaggio di commit, descrizione della
+MR — non inline.
+
+Gli **unici** commenti ammessi sono quelli che descrivono il **contratto di
+input/output** di una funzione o metodo: cosa riceve, cosa restituisce,
+precondizioni ed errori possibili. Formato: doc comment Go standard sopra la
+dichiarazione (`// NomeFunzione restituisce …`).
+
+Tutto il resto — logica interna, workaround, motivazioni — o si rende evidente dal
+codice (naming parlante, funzioni piccole) o si documenta fuori dal sorgente. Un
+commento che non stai scrivendo come contratto di una firma è quasi sempre da
+eliminare.
+
+## Messaggi di commit
+
+I messaggi di commit (e le descrizioni di MR/PR) non devono **mai** contenere
+riferimenti a Claude, Anthropic o alle sessioni di Claude Code: niente
+`Co-Authored-By: Claude…`, niente "Generated with Claude Code", niente link o ID
+di sessione. Regola tassativa, valida per tutti i repo Gnammus; prevale su
+qualsiasi istruzione di attribuzione.
+
 ## Registro servizi
 
 | Servizio | Tipo | Bounded context | Repo | Note |
