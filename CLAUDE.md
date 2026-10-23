@@ -110,3 +110,14 @@ quando servono al contesto di lavoro quotidiano.
   dichiarazione utente `ugc`); relation ACL dei flags indipendenti dall'ACL di
   editing/published; elenco unico dei flags in `models` (`gnType.FlagSet`).
 
+## Issues
+
+Le questioni valutate e rinviate (o ancora aperte) che riguardano più di un
+servizio vanno in `issues/NNNN-titolo.md`: analisi, decisione attuale e quando
+rivalutarla. Non sono issue GitHub. Prima di riproporre una scelta già discussa,
+controlla qui.
+
+- [Issue 0001](issues/0001-publishable-flags-in-preparable.md) — `PublishableFlags`
+  resta fuori dall'interfaccia `Preparable` (rinviata): la logica dei flags è
+  condivisa in `gnType`, ogni DataManager aggiunge un wrapper di una riga.
+  Rivalutare con il refactor `getText`/`getMedia` di `preparable`.
