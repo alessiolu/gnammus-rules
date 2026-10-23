@@ -105,3 +105,8 @@ quando servono al contesto di lavoro quotidiano.
 - [ADR 0002](adr/0002-preparazione-interna.md) — Preparazione interna: pattern
   unico e obbligatorio per i DataManager (tripla Core/Published/Hydrated, due
   fasi, due interfacce condivise, macchina a stati `draft → … → published`).
+- [ADR 0003](adr/0003-flags-punto-unico-applicazione.md) — Flags: una sola
+  funzione scrive la colonna `flags` e ne esegue le reazioni (moderazione e
+  dichiarazione utente `ugc`); relation ACL dei flags indipendenti dall'ACL di
+  editing/published; elenco unico dei flags in `models` (`gnType.FlagSet`).
+
