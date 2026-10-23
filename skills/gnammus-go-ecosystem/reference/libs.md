@@ -24,6 +24,36 @@ definirne di nuovi.
 | `shutdown.go` | Interfaccia `Closer` (`Close(ctx) error`) e `CloseGracefully`, pattern comune per lo spegnimento ordinato di server HTTP, pool DB, client Kafka/Milvus alla ricezione di `SIGINT`/`SIGTERM`. |
 | `usecase_wrappers.go` | Middleware per gli usecase `swaggest/usecase` (es. `WarnDeprecated`, che logga un warning quando un endpoint deprecato viene invocato, usando reflection per risalire al nome del metodo). |
 
+## Convenzioni per gli endpoint HTTP (`swaggest/usecase`)
+
+Ogni `usecase.Interactor` registrato su `HttpService` segue queste regole:
+
+- **Endpoint che restituiscono una risorsa** (`Get`, `Create`, `Update`, ricerche,
+  liste): `output` è il DTO tipizzato del dominio (`models/v2/api/<dominio>DM`),
+  popolato con `*output = res`.
+- **Endpoint comando/azione** (nessuna risorsa da restituire: publish, delete,
+  set-status, set-media, callback, ...): `output *commons.MessageOutput`
+  (`models/v2/api/commons`), popolato al successo con
+  `{ "message": "OK", "code": 200 }`. **Mai `output *struct{}`**: l'API Gateway
+  KrakenD instrada questi endpoint con `output_encoding: json` e richiede *sempre*
+  un oggetto JSON parsabile dal backend — un body vuoto produce un errore di
+  parsing e un `500` senza corpo verso il client. Riferimento:
+  `posts-data-manager-v2` → `UseCase.Delete()`.
+- **Errori**: ritornare sempre `usecase.Error` con un `Value` avvolto e contestualizzato
+  (`fmt.Errorf("contesto: %w", err)`) e uno `StatusCode` esplicito — mai l'errore nudo.
+  Un helper locale (`internalError(msg, err)`) è il modo idiomatico per il caso 500.
+- **Logging degli errori: centralizzato, non per-handler.** Ogni fallimento che
+  arriva al client come `5xx` **deve** finire nello standard IO — il sistema di
+  monitoring raccoglie i log dei container e ci costruisce gli alert. Lo si ottiene
+  con un `usecase.Middleware` unico applicato a tutti gli interactor via
+  `s.Service.Wrap(nethttp.UseCaseMiddlewares(...))` in `initServer`, che: (a) fa
+  `recover()` sui `panic` (che non toccano il valore di ritorno e altrimenti
+  verrebbero solo intercettati dal recoverer HTTP, con lo stack su stderr e nessuno
+  `slog`), (b) logga con `slog.ErrorContext` gli errori che mappano su `5xx`
+  (`rest.Err(err)` dà lo status effettivo) e con `slog.WarnContext` i `4xx`. Gli
+  handler quindi NON loggano: si limitano a restituire `internalError(...)`. Così
+  anche un handler nuovo che dimentica il wrap resta comunque tracciato.
+
 **Takeaway per chi consuma `libs`**: è il layer da guardare per capire "come ci si
 connette a Postgres/Kafka/S3/Milvus/SpiceDB in questo ecosistema", non "cosa
 rappresenta un business/utente/ricetta".

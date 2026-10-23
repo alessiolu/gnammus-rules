@@ -32,7 +32,8 @@ codec custom sui tipi `gnType.*` → autorizzazione via SpiceDB (`libs/v2/auth` 
 Non caricare tutto: apri solo il file pertinente al task.
 
 - **Stai inizializzando/toccando infrastruttura** (DB pool, Kafka client, HTTP
-  server/client, S3, auth, logging, shutdown) → `reference/libs.md`
+  server/client, S3, auth, logging, shutdown) o scrivendo un `usecase.Interactor`
+  HTTP (contratto di response, gestione errori/log) → `reference/libs.md`
 - **Stai definendo/leggendo un'entità di dominio, un DTO, un messaggio Kafka, il flusso
   di preparazione contenuti o l'hydration live** → `reference/models-overview.md`
 - **Stai creando/modificando un tipo `gnType`, o devi capire come funziona
