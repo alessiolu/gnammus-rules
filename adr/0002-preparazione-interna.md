@@ -182,6 +182,7 @@ in proprio, è non conforme.
 | postsDM | **conforme, implementazione di riferimento** | post e reel: stessa entità, distinti solo da `flavour`. |
 | menusDM | conforme | tripla Core/Published, due fasi, `SetStatus`, delega gruppi non applicabile. |
 | recipesDM | **parzialmente conforme — allineamento pianificato** | tripla e interfacce presenti, ma: macchina a stati reimplementata localmente (`RecipeFlow`) invece di `Publish()`/`GetFlowTriggers`; promozione e `SetStatus` disallineati; `liveHydrator` non invocato. Piano: `recipes-data-manager-v2/doc-op/resync-app.md` (Fasi 2–4). |
+| recipe_clusters (in recipesDM) | **conforme con eccezione dichiarata — in sviluppo** | Eccezione all'invariante 7: `OnPreparationComplete` scrive `Published`, `published` e `published_at` in un solo `UPDATE`, senza `ready-for-publishing`, `publish_requests` né consumer esterno. Motivo: il cluster ha solo un nome e non ha pubblicazione programmata, ricerca, fan-out né snippet. Dettagli: `data-managers/recipes/doc-op/issues/010-cluster-ricette/data-model.md`. |
 | altri DataManager futuri | devono nascere conformi | seguire `internal-preparation.md` §10. |
 
 ## Riferimenti
