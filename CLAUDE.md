@@ -193,6 +193,11 @@ quando servono al contesto di lavoro quotidiano.
   funzione scrive la colonna `flags` e ne esegue le reazioni (moderazione e
   dichiarazione utente `ugc`); relation ACL dei flags indipendenti dall'ACL di
   editing/published; elenco unico dei flags in `models` (`gnType.FlagSet`).
+- [ADR 0004](adr/0004-outbox-transazionale.md) — Outbox transazionale: i
+  messaggi legati a una scrittura sul DB (Kafka, SpiceDB) si scrivono nella
+  stessa transazione in `<servizio>_outbox` e li consegna un relay
+  (`libs/v2/outbox`); ordine per chiave, consegna almeno una volta, consumer
+  idempotenti; adozione flusso per flusso.
 
 ## Issues
 

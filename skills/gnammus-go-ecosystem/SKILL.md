@@ -47,6 +47,10 @@ Non caricare tutto: apri solo il file pertinente al task.
   macchina a stati che lo guida, o applicare lo stesso pattern a una nuova entità →
   `reference/internal-preparation.md` (contiene sia il pattern generico con checklist
   sia postsDM come implementazione di riferimento concreta, con diagrammi)
+- **Un'operazione scrive sul DB e deve informare altri servizi** (messaggi Kafka,
+  relazioni SpiceDB) e uno stato a metà resterebbe incoerente, oppure stai
+  adottando o modificando l'outbox transazionale in un servizio →
+  `reference/outbox.md` (quando usarlo, checklist di adozione, errori da evitare)
 
 ## Regola pratica
 
